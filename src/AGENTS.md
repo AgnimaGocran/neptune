@@ -58,7 +58,7 @@ Narrow tests further by function name when appropriate. CLI changes can use
 `cargo test -p neptune-terminal --bin neptune-inspect --features inspection --locked`.
 Enable `inspection` only for affected feature paths. Format changed Rust files
 with the pinned rustfmt. Dependency/seam changes can use the lightweight
-`python3 scripts/check-architecture.py` boundary check.
+`cargo run -p xtask -- architecture` boundary check.
 
 For user-visible changes, use the native workflow in
 [scripts/AGENTS.md](../scripts/AGENTS.md) and the relevant sections of

@@ -81,6 +81,34 @@ pub fn listen(data_root: &Path, wake: Arc<dyn Fn() + Send + Sync>) -> Option<Rec
 	}
 }
 
+/// The repaint context a parked launch keeps for the folder a later launch
+/// hands over. Lives here so the locks stay with the runtime that owns them.
+#[cfg(unix)]
+pub struct Parked(parking_lot::Mutex<Option<eframe::egui::Context>>);
+
+#[cfg(unix)]
+impl Parked {
+	pub fn new() -> Self {
+		Self(parking_lot::Mutex::new(None))
+	}
+
+	/// The wake `listen` calls after an accepted folder: the UI thread
+	/// repaints and reads the handed-over workspace.
+	pub fn wake_handle(self: &Arc<Self>) -> Arc<dyn Fn() + Send + Sync> {
+		let parked = Arc::clone(self);
+		Arc::new(move || {
+			if let Some(context) = &*parked.0.lock() {
+				context.request_repaint();
+			}
+		})
+	}
+
+	/// The first launch stores its context once the window host is up.
+	pub fn store(&self, context: eframe::egui::Context) {
+		*self.0.lock() = Some(context);
+	}
+}
+
 #[cfg(test)]
 mod tests {
 	use super::*;

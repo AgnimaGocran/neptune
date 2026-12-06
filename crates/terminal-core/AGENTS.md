@@ -37,7 +37,7 @@ cargo clippy -p terminal-core --lib --locked -- -D warnings
 
 Replace `TEST_NAME` with the affected test; omit the filter only when the whole
 target's contract changes. Dependency/public-seam changes can use
-`python3 scripts/check-architecture.py`. Check examples only if they changed.
+`cargo run -p xtask -- architecture`. Check examples only if they changed.
 
 Unix PTY tests require a Unix host and `/bin/sh`; the zsh regression requires zsh.
 ConPTY fixtures require Windows and do not execute on Linux/macOS. Headless contracts

@@ -141,7 +141,7 @@ For changes to the corresponding tool, choose one:
 ```sh
 python3 -m unittest discover -s scripts -p test_native_harness.py
 python3 -m unittest discover -s scripts -p test_measure_scale.py
-python3 scripts/check-architecture.py --self-test
+cargo run -p xtask -- architecture --self-test
 ```
 
 The architecture checker is a lightweight boundary proof for dependency/public

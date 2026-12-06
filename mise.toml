@@ -6,3 +6,6 @@ run = "cargo build --release"
 
 [tasks.start]
 run = "cargo run --release"
+
+[tasks.check-architecture]
+run = "cargo run -p xtask -- architecture"

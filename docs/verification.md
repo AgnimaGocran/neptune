@@ -34,8 +34,8 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 cargo test --workspace --all-features --locked
-python3 scripts/check-architecture.py
-python3 scripts/check-architecture.py --self-test
+cargo run -p xtask -- architecture
+cargo run -p xtask -- architecture --self-test
 cargo build --release --locked --bin neptune
 ```
 

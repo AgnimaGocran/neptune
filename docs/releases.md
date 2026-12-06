@@ -526,7 +526,7 @@ Local proof is focused, not a workspace-wide Rust sweep:
 
 ```sh
 python3 -m unittest discover -s scripts -p test_release.py
-python3 scripts/check-architecture.py
+cargo run -p xtask -- architecture
 cargo test -p neptune-terminal --lib runtime::updates::tests --locked
 cargo test -p neptune-terminal --lib app::tests::update_channel_preferences --locked
 # In website/:

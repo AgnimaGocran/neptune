@@ -102,9 +102,8 @@ fn main() -> anyhow::Result<()> {
 	// opening another window.
 	#[cfg(unix)]
 	let parked_context = {
-		use parking_lot::Mutex;
 		use std::sync::Arc;
-		let parked: Arc<Mutex<Option<eframe::egui::Context>>> = Arc::new(Mutex::new(None));
+		let parked = Arc::new(neptune_terminal::runtime::single_instance::Parked::new());
 		let data_root = launch.data_root.clone().unwrap_or_else(config::data_dir);
 		let forwardable = launch.ssh.is_none()
 			&& launch.command.is_none()
@@ -124,14 +123,9 @@ fn main() -> anyhow::Result<()> {
 		}
 		// Ephemeral screenshot runs never serve later launches.
 		if launch.screenshot.is_none() {
-			let wake = parked.clone();
 			launch.forwarded = neptune_terminal::runtime::single_instance::listen(
 				&data_root,
-				Arc::new(move || {
-					if let Some(ctx) = &*wake.lock() {
-						ctx.request_repaint();
-					}
-				}),
+				parked.wake_handle(),
 			);
 		}
 		Some(parked)
@@ -202,7 +196,7 @@ fn main() -> anyhow::Result<()> {
 		Box::new(move |cc| {
 			#[cfg(unix)]
 			if let Some(parked) = &parked_context {
-				*parked.lock() = Some(cc.egui_ctx.clone());
+				parked.store(cc.egui_ctx.clone());
 			}
 			Ok(Box::new(app::App::new(cc, launch, window)))
 		}),

@@ -28,6 +28,6 @@ cargo test -p neptune-model --locked
 cargo clippy -p neptune-model --lib --locked -- -D warnings
 ```
 
-Use `python3 scripts/check-architecture.py` for dependency/public-boundary
+Use `cargo run -p xtask -- architecture` for dependency/public-boundary
 changes. The fake runtime is the normal proof here; do not start shells or the
 desktop to verify pure transitions.
