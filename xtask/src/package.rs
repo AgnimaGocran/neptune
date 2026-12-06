@@ -2,7 +2,8 @@
 //! former `scripts/package-linux.py` with the shared license payload of
 //! `scripts/package-common.py`.
 
-use crate::release::{self, Runner, System};
+pub use crate::release::System;
+use crate::release::{self, Runner};
 use regex::Regex;
 use serde_json::Value;
 use std::fs;
@@ -138,7 +139,7 @@ fn copy_tree(source: &Path, destination: &Path) -> Result<(), String> {
 }
 
 /// The private browser payload: the pinned CEF runtime beside its browser.
-fn browser_payload(
+pub(crate) fn browser_payload(
 	runner: &dyn Runner, binary_directory: &Path, destination: &Path, platform: &str,
 ) -> Result<(), String> {
 	let runtime = cef_runtime(binary_directory, platform)?;
@@ -249,7 +250,7 @@ fn browser_payload(
 	)
 }
 
-fn repo_root() -> PathBuf {
+pub(crate) fn repo_root() -> PathBuf {
 	Path::new(env!("CARGO_MANIFEST_DIR"))
 		.parent()
 		.expect("the crate lives in the repository root")
