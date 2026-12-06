@@ -7,18 +7,16 @@ use super::*;
 pub const MAX_GRID_CELLS: usize = 16_000_000;
 
 pub(super) fn check_grid_budget(
-    cols: u16,
-    rows: u16,
-    history: usize,
+	cols: u16, rows: u16, history: usize,
 ) -> std::result::Result<(), SessionError> {
-    let cells = (history + 2 * usize::from(rows)).checked_mul(usize::from(cols));
-    if cells.is_none_or(|cells| cells > MAX_GRID_CELLS) {
-        return Err(SessionError::new(
-            SessionErrorKind::InvalidGeometry,
-            format!(
-                "Terminal dimensions and scrollback exceed the {MAX_GRID_CELLS} cell budget; reduce scrollback or terminal dimensions"
-            ),
-        ));
-    }
-    Ok(())
+	let cells = (history + 2 * usize::from(rows)).checked_mul(usize::from(cols));
+	if cells.is_none_or(|cells| cells > MAX_GRID_CELLS) {
+		return Err(SessionError::new(
+			SessionErrorKind::InvalidGeometry,
+			format!(
+				"Terminal dimensions and scrollback exceed the {MAX_GRID_CELLS} cell budget; reduce scrollback or terminal dimensions"
+			),
+		));
+	}
+	Ok(())
 }

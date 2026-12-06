@@ -21,20 +21,20 @@ use std::path::PathBuf;
 
 #[derive(Default)]
 pub struct Launch {
-    pub cwd: Option<PathBuf>,
-    /// Open a workspace connected to this SSH destination.
-    pub ssh: Option<String>,
-    pub config: Option<PathBuf>,
-    pub data_root: Option<PathBuf>,
-    pub command: Option<String>,
-    /// Open a browser split beside the initial terminal after restoration.
-    pub browser: Option<String>,
-    pub screenshot: Option<PathBuf>,
-    pub size: Option<[f32; 2]>,
-    pub no_restore: bool,
-    pub diagnostics: bool,
-    /// The storage options of this run, repeated when an update restarts it.
-    pub relaunch_arguments: Vec<std::ffi::OsString>,
-    /// Folders opened by later launches of the same storage root.
-    pub forwarded: Option<std::sync::mpsc::Receiver<std::path::PathBuf>>,
+	pub cwd: Option<PathBuf>,
+	/// Open a workspace connected to this SSH destination.
+	pub ssh: Option<String>,
+	pub config: Option<PathBuf>,
+	pub data_root: Option<PathBuf>,
+	pub command: Option<String>,
+	/// Open a browser split beside the initial terminal after restoration.
+	pub browser: Option<String>,
+	pub screenshot: Option<PathBuf>,
+	pub size: Option<[f32; 2]>,
+	pub no_restore: bool,
+	pub diagnostics: bool,
+	/// The storage options of this run, repeated when an update restarts it.
+	pub relaunch_arguments: Vec<std::ffi::OsString>,
+	/// Folders opened by later launches of the same storage root.
+	pub forwarded: Option<std::sync::mpsc::Receiver<std::path::PathBuf>>,
 }
