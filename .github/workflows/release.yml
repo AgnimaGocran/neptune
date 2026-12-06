@@ -140,7 +140,7 @@ jobs:
           RELEASE_VERSION: ${{ needs.preflight.outputs.version }}
         run: |
           desktop-file-validate packaging/neptune.desktop
-          python3 scripts/package-linux.py --version "$RELEASE_VERSION" --binary target/x86_64-unknown-linux-gnu/release/neptune --appimagetool tools/appimagetool --runtime tools/runtime
+          cargo run -p xtask --locked -- package-linux --version "$RELEASE_VERSION" --binary target/x86_64-unknown-linux-gnu/release/neptune --appimagetool tools/appimagetool --runtime tools/runtime
           dpkg-deb --info dist/*.deb
           dpkg-deb --contents dist/*.deb
           chmod +x dist/*.AppImage

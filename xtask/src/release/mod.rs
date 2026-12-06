@@ -70,10 +70,16 @@ fn named(process: &[String], step: &str) -> bool {
 	process.len() > 2 && process[1] == "release" && process[2] == step
 }
 
+/// The split pieces of a strict SemVer version.
+pub struct SemverParts {
+	pub numbers: [String; 3],
+	pub prerelease: Option<String>,
+	pub build: Option<String>,
+}
+
 /// Strict SemVer without a `v` prefix, without leading zeros in a numeric
 /// prerelease part, and representable by four unsigned 16-bit numbers.
-/// Returns whether the version is a prerelease.
-pub fn version_info(version: &str) -> Result<bool, String> {
+pub fn semver_parts(version: &str) -> Result<SemverParts, String> {
 	let pattern = Regex::new(SEMVER).expect("semver pattern");
 	let captures = pattern
 		.captures(version)
@@ -98,7 +104,20 @@ pub fn version_info(version: &str) -> Result<bool, String> {
 			return Err("Version cannot be represented by Windows VERSIONINFO".to_string());
 		}
 	}
-	Ok(!prerelease.is_empty())
+	Ok(SemverParts {
+		numbers: [
+			captures[1].to_string(),
+			captures[2].to_string(),
+			captures[3].to_string(),
+		],
+		prerelease: captures.get(4).map(|part| part.as_str().to_string()),
+		build: captures.get(5).map(|part| part.as_str().to_string()),
+	})
+}
+
+/// Returns whether the version is a prerelease.
+pub fn version_info(version: &str) -> Result<bool, String> {
+	semver_parts(version).map(|parts| parts.prerelease.is_some())
 }
 
 pub fn artifact_names(version: &str) -> Result<Vec<(String, String)>, String> {

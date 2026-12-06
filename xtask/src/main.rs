@@ -8,6 +8,7 @@ fn main() -> std::process::ExitCode {
 		}
 		Some("release") => xtask::release::cli(&args[1..]),
 		Some("release-notes") => xtask::release_notes::cli(&args[1..]),
+		Some("package-linux") => xtask::package::cli(&args[1..]),
 		_ => {
 			eprintln!("usage: cargo run -p xtask -- architecture [--self-test]");
 			eprintln!("       cargo run -p xtask -- release <prepare|validate|manifest|stage> …");
