@@ -105,10 +105,7 @@ fn main() -> anyhow::Result<()> {
         use parking_lot::Mutex;
         use std::sync::Arc;
         let parked: Arc<Mutex<Option<eframe::egui::Context>>> = Arc::new(Mutex::new(None));
-        let data_root = launch
-            .data_root
-            .clone()
-            .unwrap_or_else(config::data_dir);
+        let data_root = launch.data_root.clone().unwrap_or_else(config::data_dir);
         let forwardable = launch.ssh.is_none()
             && launch.command.is_none()
             && launch.browser.is_none()
@@ -128,12 +125,14 @@ fn main() -> anyhow::Result<()> {
         // Ephemeral screenshot runs never serve later launches.
         if launch.screenshot.is_none() {
             let wake = parked.clone();
-            launch.forwarded =
-                neptune_terminal::runtime::single_instance::listen(&data_root, Arc::new(move || {
+            launch.forwarded = neptune_terminal::runtime::single_instance::listen(
+                &data_root,
+                Arc::new(move || {
                     if let Some(ctx) = &*wake.lock() {
                         ctx.request_repaint();
                     }
-                }));
+                }),
+            );
         }
         Some(parked)
     };
@@ -187,10 +186,13 @@ fn main() -> anyhow::Result<()> {
     }
     // The renderer is chosen before the window exists: the configuration says
     // which adapter to ask for.
-    let config_path = launch
-        .config
-        .clone()
-        .unwrap_or_else(|| launch.data_root.clone().unwrap_or_default().join("config.toml"));
+    let config_path = launch.config.clone().unwrap_or_else(|| {
+        launch
+            .data_root
+            .clone()
+            .unwrap_or_default()
+            .join("config.toml")
+    });
     let renderer = config::Config::load(&config_path)
         .map(|config| config.renderer)
         .unwrap_or_default();
@@ -266,8 +268,7 @@ fn wgpu_setup(renderer: config::Renderer) -> Option<eframe::egui_wgpu::WgpuSetup
             // lavapipe through Vulkan.
             instance_descriptor: {
                 let mut descriptor = eframe::wgpu::InstanceDescriptor::new_without_display_handle();
-                descriptor.backends =
-                    eframe::wgpu::Backends::GL | eframe::wgpu::Backends::VULKAN;
+                descriptor.backends = eframe::wgpu::Backends::GL | eframe::wgpu::Backends::VULKAN;
                 descriptor
             },
             native_adapter_selector: Some(std::sync::Arc::new(
@@ -333,7 +334,12 @@ mod tests {
             panic!("a new setup");
         };
         assert!(software.native_adapter_selector.is_some());
-        assert!(software.instance_descriptor.backends.contains(eframe::wgpu::Backends::GL));
+        assert!(
+            software
+                .instance_descriptor
+                .backends
+                .contains(eframe::wgpu::Backends::GL)
+        );
     }
 
     #[test]
