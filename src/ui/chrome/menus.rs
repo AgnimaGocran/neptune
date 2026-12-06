@@ -251,10 +251,16 @@ pub(super) fn workspace_folder(
                 ui.max_rect().max,
             )),
             |ui| {
+                // A compact tab is drawn under the tab that holds its row.
+                let compact: Vec<WorkspaceId> = view
+                    .workspaces
+                    .iter()
+                    .flat_map(|w| w.minis.iter().map(|mini| mini.workspace))
+                    .collect();
                 let rows: Vec<_> = view
                     .workspaces
                     .iter()
-                    .filter(|w| w.folder == Some(folder.folder.id()))
+                    .filter(|w| w.folder == Some(folder.folder.id()) && !compact.contains(&w.id))
                     .collect();
                 let mut idle = WorkspaceDrag::default();
                 let child_drag = if drag.lifted.is_none_or(|id| rows.iter().any(|w| w.id == id)) {

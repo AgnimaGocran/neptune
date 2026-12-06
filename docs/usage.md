@@ -27,7 +27,9 @@ Workspace navigation, independent shell panes, split layouts, scrollback, termin
 
 Hold Command on macOS, Ctrl on Linux/Windows, or Alt to reveal small shortcut hints in the top-right of the first nine workspace rows. The hints follow the workspace order and show the configured shortcut. They disappear when you release the modifier; an unbound workspace has no hint. Selecting a workspace with its shortcut or the palette opens its group if it is collapsed.
 
-New workspace opens and selects a fresh shell at `~` immediately. Rename it later by double-clicking its sidebar row or choosing Rename workspace from its menu or the command palette. **Duplicate** in the same menu or palette opens another workspace in the folder the first one is working in, right below it.
+New workspace opens and selects a fresh shell at `~` immediately. Rename it later by double-clicking its sidebar row or choosing Rename workspace from its menu or the command palette. **Duplicate** in the same menu or palette opens another workspace in the folder the first one is working in.
+
+Workspaces in the same directory share one sidebar row. The first holds the row; each later one, whether opened by **Duplicate**, from the file manager, from the command line or any other way, is a compact tab under that row, after the tabs already there. Click a compact tab to select it: selecting a tab never moves a row or a tab, and closing the tab that holds the row leaves the row in place for the next tab.
 
 The directory beneath a local workspace's name follows its focused terminal. Switching between tabs or split panes updates that directory; inactive workspaces show their last focused terminal's directory. Long paths are shortened to fit the sidebar. SSH workspaces show their host there. When that directory is inside a Git repository, its branch follows the path (or the short name of the commit, when no branch is checked out), with a dot while the repository has changes that are not committed. The branch is read again every five seconds while the sidebar is in view, less often while another window is the active one, and not at all while Neptune is minimized.
 
@@ -80,7 +82,7 @@ Use **Move to group** in a workspace's menu to organize existing workspaces, or 
 
 ## Folder branches
 
-Workspaces started in the same directory are gathered under one row for it. The row shows the directory and the branch checked out in it, and the workspaces that start there sit beneath it with their own rows. Click the row to close or open the branch; the closed state is saved with the rest of the sidebar. A directory with a single workspace keeps a plain row instead, so the branch appears when a second workspace starts there and leaves with it.
+A folder branch is a row for one directory that holds the workspaces started there. The row shows the directory and the branch checked out in it; beneath it the first workspace has a row of its own and the others are its compact tabs. Click the row to close or open the branch; the closed state is saved with the rest of the sidebar, and the branch leaves with its last workspace. Neptune does not make a branch when a second workspace starts in a directory: that workspace is a compact tab of the first one (see [Workspaces and terminals](#workspaces-and-terminals)), and branches saved earlier stay as they are.
 
 The branch follows where a workspace starts, not where its terminal has moved to since: a workspace that starts elsewhere, or that belongs to a group, keeps a row of its own. Dragging the branch row moves the workspaces it holds together; escape cancels the drag and the new order is saved on release.
 

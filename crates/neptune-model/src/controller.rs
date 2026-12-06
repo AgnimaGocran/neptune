@@ -594,7 +594,7 @@ impl Controller {
                 dirty = true;
             }
             Command::CloneWorkspace(workspace) => {
-                let (group, pinned, command, window, name, remote, cwd, remote_cwd) = {
+                let (group, pinned, command, window, name, remote, folder, cwd, remote_cwd) = {
                     let source = self
                         .model
                         .workspace(workspace)
@@ -610,6 +610,7 @@ impl Controller {
                         source.window,
                         source.name.clone(),
                         source.remote.clone(),
+                        source.cwd.clone(),
                         pane.cwd.clone(),
                         pane.remote_cwd.clone(),
                     )
@@ -627,13 +628,31 @@ impl Controller {
                     .next_pane
                     .checked_add(1)
                     .ok_or(Error::IdentityExhausted)?;
-                let index = self
-                    .model
-                    .workspaces
-                    .iter()
-                    .position(|item| item.id == workspace)
-                    .ok_or(Error::UnknownWorkspace(workspace))?
-                    + 1;
+                // An ungrouped copy is a tab of the row its source stands in,
+                // after the tabs already there, whatever directory the source's
+                // terminal has moved to; its shell starts in that directory.
+                // A grouped copy follows its source and keeps that directory.
+                let (index, row) = match group {
+                    Some(_) => {
+                        let source = self
+                            .model
+                            .workspaces
+                            .iter()
+                            .position(|item| item.id == workspace)
+                            .ok_or(Error::UnknownWorkspace(workspace))?;
+                        (source + 1, cwd.clone())
+                    }
+                    None => (
+                        self.model
+                            .workspaces
+                            .iter()
+                            .rposition(|item| {
+                                item.group.is_none() && item.cwd == folder && item.pinned == pinned
+                            })
+                            .map_or(0, |last| last + 1),
+                        folder,
+                    ),
+                };
                 self.model.workspaces.insert(
                     index,
                     Workspace {
@@ -643,7 +662,7 @@ impl Controller {
                         pinned,
                         command,
                         name,
-                        cwd: cwd.clone(),
+                        cwd: row,
                         remote: remote.clone(),
                         panes: vec![Pane {
                             id: pane_id,
@@ -663,20 +682,6 @@ impl Controller {
                         active: pane_id,
                     },
                 );
-                // An ungrouped copy holds a top-level place of its own, below
-                // its source; a grouped one is ordered within its folder.
-                if group.is_none()
-                    && let Some(entry) = self.model.entry_of(workspace)
-                    && let Some(top) = self
-                        .model
-                        .sidebar_order
-                        .iter()
-                        .position(|item| *item == entry)
-                {
-                    self.model
-                        .sidebar_order
-                        .insert(top + 1, SidebarItem::Workspace(id));
-                }
                 self.model.order_workspaces();
                 self.model.select_workspace(id)?;
                 effects.push(Effect::StartSession {
@@ -1026,6 +1031,12 @@ impl Controller {
                 if index != position {
                     if self.model.workspaces[position].group.is_none()
                         && self.model.folder_of(workspace).is_none()
+                        // A compact tab has no row of its own to move onto.
+                        && !self
+                            .model
+                            .minis
+                            .iter()
+                            .any(|(child, _)| *child == self.model.workspaces[index].id)
                     {
                         let target = self.model.workspaces[index].id;
                         let target = self
@@ -1923,6 +1934,31 @@ impl Controller {
             .position(|item| item.id == workspace)
             .ok_or(Error::UnknownWorkspace(workspace))?;
         let removed = self.model.workspaces.remove(position);
+        // The row of a tab that had compact tabs of its own stays where it is:
+        // the next tab of that folder takes the place before the order is read again.
+        if let Some(row) = self
+            .model
+            .sidebar_order
+            .iter()
+            .position(|item| *item == SidebarItem::Workspace(workspace))
+        {
+            let successor = self
+                .model
+                .workspaces
+                .iter()
+                .skip(position)
+                .chain(self.model.workspaces.iter().take(position))
+                .find(|item| {
+                    item.cwd == removed.cwd && item.pinned == removed.pinned && item.group.is_none()
+                })
+                .map(Workspace::id);
+            match successor {
+                Some(next) => self.model.sidebar_order[row] = SidebarItem::Workspace(next),
+                None => {
+                    self.model.sidebar_order.remove(row);
+                }
+            }
+        }
         let owner = removed.window;
         for pane in removed.panes {
             effects.push(Effect::StopSession {
@@ -2271,10 +2307,25 @@ mod tests {
         let mut controller = Controller::new(Model::default());
         let one = create_in(&mut controller, "one", "/srv/shared");
         let two = create_in(&mut controller, "two", "/srv/shared");
-        let folder = match controller.model().sidebar_order()[0] {
-            SidebarItem::Folder(folder) => folder,
-            other => panic!("expected a folder row, found {other:?}"),
-        };
+        // A folder saved as grouped shows one row for the terminals it holds.
+        let folder = FolderId::new(3);
+        let mut controller = Controller::new(
+            Model::restore_ordered(
+                controller.model().specs(),
+                Vec::new(),
+                vec![crate::FolderSpec {
+                    id: folder,
+                    path: "/srv/shared".into(),
+                    collapsed: false,
+                    grouped: true,
+                }],
+                Some(vec![SidebarItem::Folder(folder)]),
+                None,
+                true,
+                crate::Limits::default(),
+            )
+            .unwrap(),
+        );
         controller
             .dispatch(Command::SetFolderGrouped {
                 folder,
@@ -2309,9 +2360,9 @@ mod tests {
             controller.model().sidebar_order(),
             [SidebarItem::Folder(folder)]
         );
-        for id in [one, two] {
-            assert_eq!(controller.model().mini_parent(id), None);
-        }
+        // A branch keeps the compact tab of the terminals it holds.
+        assert_eq!(controller.model().mini_parent(child), Some(parent));
+        assert_eq!(controller.model().folder_of(child), Some(folder));
     }
 
     #[test]
@@ -2594,8 +2645,8 @@ mod tests {
     #[test]
     fn moving_a_workspace_reorders_without_changing_identity_or_focus() {
         let (mut controller, first, _) = setup();
-        let second = create(&mut controller, "second");
-        let third = create(&mut controller, "third");
+        let second = create_in(&mut controller, "second", "/second");
+        let third = create_in(&mut controller, "third", "/third");
         controller
             .dispatch(Command::SelectWorkspace(second))
             .unwrap();
@@ -4214,7 +4265,7 @@ mod tests {
     }
 
     #[test]
-    fn a_clone_opens_below_its_source_in_the_folder_it_is_working_in() {
+    fn a_copy_is_a_tab_of_its_sources_row_and_starts_where_its_terminal_is() {
         let mut controller = Controller::new(Model::default());
         let source = create(&mut controller, "app");
         let pane = controller.model().active_pane().unwrap();
@@ -4247,8 +4298,8 @@ mod tests {
             .iter()
             .map(Workspace::id)
             .collect();
-        // The copy works where its source does, so it joins another folder
-        // and takes its row right after the row the source stands in.
+        // The copy is a tab of the row its source stands in, after its tabs,
+        // although the source's terminal has moved to another directory.
         assert_eq!(
             order,
             [source, below, clone],
@@ -4260,8 +4311,8 @@ mod tests {
         assert_eq!(copy.group(), None);
         assert_eq!(
             copy.cwd(),
-            std::path::Path::new("/elsewhere"),
-            "the folder its source works in"
+            std::path::Path::new("/fake"),
+            "the folder of the row its source stands in"
         );
         assert_eq!(
             copy.panes().len(),
@@ -5108,51 +5159,95 @@ mod folder_tests {
     }
 
     #[test]
-    fn workspaces_started_in_one_directory_share_a_folder_that_closes() {
+    fn workspaces_started_in_one_directory_are_compact_tabs_of_the_first() {
         let mut controller = Controller::new(Model::default());
         let first = create(&mut controller, "first", "/app");
         let second = create(&mut controller, "second", "/app");
         let other = create(&mut controller, "other", "/elsewhere");
         let model = controller.model();
-        assert_eq!(model.folders().len(), 1);
-        let folder = model.folders()[0].id();
-        assert_eq!(model.folders()[0].path(), std::path::Path::new("/app"));
-        assert!(!model.folders()[0].collapsed());
+        assert!(model.folders().is_empty(), "no folder is made for them");
         assert_eq!(
             model.sidebar_order(),
-            [SidebarItem::Workspace(other), SidebarItem::Folder(folder)]
+            [SidebarItem::Workspace(first), SidebarItem::Workspace(other)]
         );
         assert_eq!(
             model
-                .folder_workspaces(folder)
+                .mini_tabs(first)
                 .map(Workspace::id)
                 .collect::<Vec<_>>(),
-            [first, second]
+            [second]
         );
-        assert_eq!(model.folder_of(first), Some(folder));
-        assert_eq!(model.folder_of(other), None);
-        let generation = controller.generation();
+        assert_eq!(model.mini_parent(other), None);
+
+        // The row closes its first tab: the next one keeps the row's place.
+        controller.dispatch(Command::CloseWorkspace(first)).unwrap();
         assert_eq!(
+            controller.model().sidebar_order(),
+            [
+                SidebarItem::Workspace(second),
+                SidebarItem::Workspace(other)
+            ]
+        );
+        controller
+            .dispatch(Command::CloseWorkspace(second))
+            .unwrap();
+        assert_eq!(
+            controller.model().sidebar_order(),
+            [SidebarItem::Workspace(other)]
+        );
+    }
+
+    #[test]
+    fn selecting_a_tab_leaves_every_row_and_every_tab_where_it_is() {
+        let mut controller = Controller::new(Model::default());
+        let first = create(&mut controller, "first", "/app");
+        let other = create(&mut controller, "other", "/elsewhere");
+        let second = create(&mut controller, "second", "/app");
+        let tabs = |controller: &Controller, row| {
             controller
-                .dispatch(Command::SetFolderCollapsed {
-                    folder,
-                    collapsed: true
-                })
-                .unwrap(),
-            [Effect::Persist {
-                generation: generation + 1
-            }]
+                .model()
+                .mini_tabs(row)
+                .map(Workspace::id)
+                .collect::<Vec<_>>()
+        };
+        let before = (
+            controller.model().sidebar_order().to_vec(),
+            tabs(&controller, first),
         );
-        assert!(controller.model().folder(folder).unwrap().collapsed());
+        for tab in [second, first, other, first, second] {
+            controller.dispatch(Command::SelectWorkspace(tab)).unwrap();
+            assert_eq!(controller.model().active_workspace(), Some(tab));
+            assert_eq!(
+                (
+                    controller.model().sidebar_order().to_vec(),
+                    tabs(&controller, first)
+                ),
+                before,
+                "selecting {tab:?} moved something"
+            );
+        }
+    }
+
+    #[test]
+    fn a_copy_is_the_last_tab_of_its_folder_and_changes_no_row() {
+        let mut controller = Controller::new(Model::default());
+        let first = create(&mut controller, "first", "/app");
+        let other = create(&mut controller, "other", "/elsewhere");
+        let second = create(&mut controller, "second", "/app");
+        let rows = controller.model().sidebar_order().to_vec();
+        controller
+            .dispatch(Command::CloneWorkspace(second))
+            .unwrap();
+        let copy = controller.model().active_workspace().unwrap();
+        let model = controller.model();
         assert_eq!(
-            controller.model().folder_specs(),
-            [crate::FolderSpec {
-                id: folder,
-                path: "/app".into(),
-                collapsed: true,
-                grouped: true
-            }]
+            model
+                .mini_tabs(first)
+                .map(Workspace::id)
+                .collect::<Vec<_>>(),
+            [second, copy]
         );
+        assert_eq!(model.sidebar_order(), rows);
     }
 
     #[test]
@@ -5167,12 +5262,71 @@ mod folder_tests {
     }
 
     #[test]
+    fn a_workspace_opened_where_tabs_already_are_is_a_compact_tab_of_them() {
+        // From the file manager, the command line or the menu: whatever the
+        // folder's own row looks like, the new tab joins the first one there.
+        let mut controller = Controller::new(Model::default());
+        let first = create(&mut controller, "first", "/app");
+        let second = create(&mut controller, "second", "/app");
+        let folder = FolderId::new(5);
+        let mut controller = Controller::new(
+            Model::restore_ordered(
+                controller.model().specs(),
+                Vec::new(),
+                vec![crate::FolderSpec {
+                    id: folder,
+                    path: "/app".into(),
+                    collapsed: false,
+                    grouped: true,
+                }],
+                Some(vec![SidebarItem::Folder(folder)]),
+                None,
+                true,
+                Limits::default(),
+            )
+            .unwrap(),
+        );
+        let third = create(&mut controller, "third", "/app");
+        let model = controller.model();
+        assert_eq!(model.sidebar_order(), [SidebarItem::Folder(folder)]);
+        assert_eq!(
+            model
+                .mini_tabs(first)
+                .map(Workspace::id)
+                .collect::<Vec<_>>(),
+            [second, third]
+        );
+    }
+
+    #[test]
     fn a_saved_folder_reopens_with_its_place_and_state() {
+        // Only a saved folder groups a directory; starting a second terminal
+        // in one makes a compact tab and no folder.
         let mut controller = Controller::new(Model::default());
         create(&mut controller, "first", "/app");
         create(&mut controller, "second", "/app");
         let other = create(&mut controller, "other", "/elsewhere");
-        let folder = controller.model().folders()[0].id();
+        let folder = FolderId::new(7);
+        let mut controller = Controller::new(
+            Model::restore_ordered(
+                controller.model().specs(),
+                Vec::new(),
+                vec![crate::FolderSpec {
+                    id: folder,
+                    path: "/app".into(),
+                    collapsed: false,
+                    grouped: true,
+                }],
+                Some(vec![
+                    SidebarItem::Folder(folder),
+                    SidebarItem::Workspace(other),
+                ]),
+                None,
+                true,
+                Limits::default(),
+            )
+            .unwrap(),
+        );
         controller
             .dispatch(Command::SetFolderCollapsed {
                 folder,
@@ -5199,15 +5353,14 @@ mod folder_tests {
 
     #[test]
     fn an_order_saved_before_folders_keeps_the_rows_it_lists() {
-        // A sidebar saved before folders lists the workspaces themselves at the
-        // top level; the first of a folder names where the folder stands.
+        // A sidebar saved before folders lists every workspace at the top
+        // level, the compact tabs among them; those follow their row.
         let mut controller = Controller::new(Model::default());
         let first = create(&mut controller, "first", "/app");
         let other = create(&mut controller, "other", "/elsewhere");
         let second = create(&mut controller, "second", "/app");
-        let model = controller.model();
         let restored = Model::restore_ordered(
-            model.specs(),
+            controller.model().specs(),
             Vec::new(),
             Vec::new(),
             Some(vec![
@@ -5220,13 +5373,11 @@ mod folder_tests {
             Limits::default(),
         )
         .unwrap();
-        assert_eq!(restored.folders().len(), 1);
+        assert!(restored.folders().is_empty());
         assert_eq!(
             restored.sidebar_order(),
-            [
-                SidebarItem::Workspace(other),
-                SidebarItem::Folder(restored.folders()[0].id())
-            ]
+            [SidebarItem::Workspace(other), SidebarItem::Workspace(first)]
         );
+        assert_eq!(restored.mini_parent(second), Some(first));
     }
 }

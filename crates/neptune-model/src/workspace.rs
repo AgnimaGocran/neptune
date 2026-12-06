@@ -1361,6 +1361,16 @@ impl Model {
         active: Option<WorkspaceId>,
     ) -> Result<Self, Error> {
         if let Some(order) = order {
+            // A save from before compact tabs lists each of them at the top
+            // level; one stands with its row, so its listed place is its row's.
+            let order = order
+                .into_iter()
+                .filter(|item| match item {
+                    SidebarItem::Workspace(id) => self.minis.iter().all(|(child, _)| child != id),
+                    _ => true,
+                })
+                .collect::<Vec<_>>();
+            let order = &order;
             // A folder stands for the workspaces it holds: a save from before
             // folders lists them, and one from after lists the folder.
             let expand =
@@ -1387,7 +1397,7 @@ impl Model {
             {
                 return Err(Error::InvalidSidebarOrder);
             }
-            self.sidebar_order = order;
+            self.sidebar_order = order.clone();
             self.order_workspaces();
             self.active = active.or_else(|| self.workspaces.first().map(Workspace::id));
             self.sync_windows();
@@ -1497,47 +1507,20 @@ impl Model {
         // told to keep that directory's workspaces apart.
         self.folders
             .retain(|folder| !folder.grouped || held.iter().any(|(path, _)| *path == folder.path));
-        for (path, _) in &held {
-            if self.folders.iter().all(|folder| folder.path != *path) {
-                self.folders.push(Folder {
-                    id: FolderId::new(self.next_folder),
-                    path: path.clone(),
-                    collapsed: false,
-                    grouped: true,
-                });
-                self.next_folder += 1;
-            }
-        }
-        // A later workspace in the same directory joins the first one as one of
-        // its compact tabs and leaves the top-level rows; folders keep their own
-        // grouping untouched.
         self.minis.clear();
-        let grouped_paths: Vec<std::path::PathBuf> = self
-            .folders
-            .iter()
-            .filter(|folder| folder.grouped)
-            .map(|folder| folder.path.clone())
-            .collect();
-        // The first tab of a folder holds its row, pinned tabs first: every
-        // other tab of that folder is listed under it, so no folder stands
-        // twice and a pinned folder keeps its place.
-        let listed: Vec<(std::path::PathBuf, WorkspaceId, bool, bool)> = self
+        // A later workspace in the same directory joins the first one as one of
+        // its compact tabs and leaves the rows to the first ones, in a plain
+        // list or inside a folder branch. Only a group keeps rows of its own.
+        let listed: Vec<(std::path::PathBuf, WorkspaceId, bool)> = self
             .workspaces
             .iter()
-            .map(|workspace| {
-                (
-                    workspace.cwd.clone(),
-                    workspace.id,
-                    workspace.pinned,
-                    workspace.group.is_some() || grouped_paths.contains(&workspace.cwd),
-                )
-            })
+            .filter(|workspace| workspace.group.is_none())
+            .map(|workspace| (workspace.cwd.clone(), workspace.id, workspace.pinned))
             .collect();
-        self.minis.clear();
         let mut first_of: Vec<(std::path::PathBuf, WorkspaceId)> = Vec::new();
         for pinned in [true, false] {
-            for (cwd, id, is_pinned, held) in &listed {
-                if *held || *is_pinned != pinned {
+            for (cwd, id, is_pinned) in &listed {
+                if *is_pinned != pinned {
                     continue;
                 }
                 match first_of.iter().find(|(path, _)| path == cwd) {
@@ -1602,6 +1585,26 @@ impl Model {
                 && (keep == item || !standing.contains(&keep))
             {
                 order.push(keep);
+            } else if keep.is_none()
+                && let SidebarItem::Folder(id) = item
+            {
+                // A folder that stops grouping hands its row to the first of
+                // the terminals it held, so they do not travel to the list's end.
+                let heir = self
+                    .folders
+                    .iter()
+                    .find(|folder| folder.id == id)
+                    .and_then(|folder| {
+                        entries.iter().find(|(workspace, _)| {
+                            self.workspaces
+                                .iter()
+                                .any(|held| held.id == *workspace && held.cwd == folder.path)
+                        })
+                    })
+                    .map(|(_, entry)| *entry);
+                if let Some(heir) = heir.filter(|heir| !order.contains(heir)) {
+                    order.push(heir);
+                }
             }
         }
         // Entries the order does not have yet: plain workspaces follow the
@@ -1648,11 +1651,23 @@ impl Model {
             self.folders
                 .sort_by_key(|folder| position(SidebarItem::Folder(folder.id)));
             self.workspaces.sort_by_key(|workspace| {
-                let entry = entries
+                // A compact tab stands where its row stands: sorting it apart
+                // would move it ahead of that row and change the row's first tab.
+                let row = entries
                     .iter()
                     .find(|(id, _)| *id == workspace.id)
-                    .map_or(SidebarItem::Workspace(workspace.id), |(_, entry)| *entry);
-                position(entry)
+                    .map(|(_, entry)| *entry)
+                    .or_else(|| {
+                        let (_, parent) = self
+                            .minis
+                            .iter()
+                            .find(|(child, _)| *child == workspace.id)?;
+                        entries
+                            .iter()
+                            .find(|(id, _)| *id == *parent)
+                            .map(|(_, entry)| *entry)
+                    });
+                row.and_then(position)
             });
         }
         self.sidebar_order = order;

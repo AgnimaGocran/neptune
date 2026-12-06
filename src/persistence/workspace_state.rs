@@ -2033,7 +2033,7 @@ mod tests {
     }
 
     #[test]
-    fn an_older_order_that_lists_workspaces_keeps_their_folder_row_in_place() {
+    fn an_older_order_that_lists_workspaces_keeps_the_row_and_adds_its_tab() {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("workspaces.json");
         let app = directory.path().join("app");
@@ -2075,15 +2075,18 @@ mod tests {
         assert!(report.diagnostics.is_empty(), "{:?}", report.diagnostics);
         let model = report.model.unwrap();
         // The two in one directory stand under one row, where the first was.
-        assert_eq!(model.sidebar_order().len(), 2);
-        let SidebarItem::Folder(folder) = model.sidebar_order()[0] else {
-            panic!("the shared directory lost its place");
-        };
-        assert_eq!(model.folder_workspaces(folder).count(), 2);
-        assert!(matches!(
-            model.sidebar_order()[1],
-            SidebarItem::Workspace(_)
-        ));
+        // The save lists the second itself: it follows the first as its tab.
+        assert_eq!(
+            model.sidebar_order(),
+            [
+                SidebarItem::Workspace(neptune_model::WorkspaceId::new(shared[0])),
+                SidebarItem::Workspace(neptune_model::WorkspaceId::new(ids[2])),
+            ]
+        );
+        assert_eq!(
+            model.mini_parent(neptune_model::WorkspaceId::new(shared[1])),
+            Some(neptune_model::WorkspaceId::new(shared[0]))
+        );
     }
 
     #[test]

@@ -2233,7 +2233,7 @@ fn moving_a_workspace_keeps_focus_and_renumbers_the_position_shortcuts() {
         app.controller
             .dispatch(Command::AddWorkspace {
                 group: None,
-                cwd: root.path().into(),
+                cwd: root.path().join(name),
                 name: name.into(),
                 remote: None,
             })

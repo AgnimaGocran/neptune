@@ -1066,10 +1066,29 @@ fn a_folder_row_gathers_its_workspaces_and_closes_them() {
             "/srv/app".to_owned()
         }
     });
-    let folder = model.folders()[0].clone();
-    sidebar.folder_membership = vec![(1, folder.id()), (2, folder.id())];
+    // A branch saved for the directory gathers its workspaces under one row.
+    let folder = FolderId::new(1);
+    let model = neptune_model::Model::restore_ordered(
+        model.specs(),
+        Vec::new(),
+        vec![neptune_model::FolderSpec {
+            id: folder,
+            path: "/srv/app".into(),
+            collapsed: false,
+            grouped: true,
+        }],
+        Some(vec![
+            SidebarItem::Folder(folder),
+            SidebarItem::Workspace(WorkspaceId::new(3)),
+        ]),
+        None,
+        true,
+        neptune_model::Limits::default(),
+    )
+    .unwrap();
+    sidebar.folder_membership = vec![(1, folder), (2, folder)];
     sidebar.folder_views = vec![FolderView {
-        folder: folder.clone(),
+        folder: model.folders()[0].clone(),
         branch: None,
     }];
     sidebar.sidebar_order = model.sidebar_order().to_vec();
@@ -1077,7 +1096,7 @@ fn a_folder_row_gathers_its_workspaces_and_closes_them() {
     assert_eq!(
         sidebar.sidebar_order,
         [
-            SidebarItem::Folder(folder.id()),
+            SidebarItem::Folder(folder),
             SidebarItem::Workspace(WorkspaceId::new(3))
         ]
     );
@@ -1102,7 +1121,7 @@ fn a_folder_row_gathers_its_workspaces_and_closes_them() {
     assert!(
         matches!(
             sidebar.actions.as_slice(),
-            [Action::SetFolderCollapsed(id, true)] if *id == folder.id()
+            [Action::SetFolderCollapsed(id, true)] if *id == folder
         ),
         "the folder row did not toggle"
     );
