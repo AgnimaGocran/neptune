@@ -10,7 +10,7 @@ use std::process::ExitCode;
 #[cfg(test)]
 mod tests;
 
-const REPO: &str = "zevem/neptune";
+pub const REPO: &str = "zevem/neptune";
 /// Insertion order is the asset order of the update manifest.
 const PLATFORMS: &[(&str, &str)] = &[
 	("macos-arm64", "dmg"),
@@ -65,6 +65,7 @@ fn text(runner: &dyn Runner, command: &[&str]) -> Result<String, String> {
 	Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
+#[cfg(test)]
 fn named(process: &[String], step: &str) -> bool {
 	process.len() > 2 && process[1] == "release" && process[2] == step
 }
@@ -352,9 +353,8 @@ fn today_iso() -> String {
 	format!("{year:04}-{month:02}-{day:02}")
 }
 
-fn sha256(path: &Path) -> Result<String, String> {
+pub(crate) fn sha256(path: &Path) -> Result<String, String> {
 	use sha2::Digest;
-	use std::io::Read;
 	let mut digest = sha2::Sha256::new();
 	let mut source = fs::File::open(path).map_err(|error| error.to_string())?;
 	std::io::copy(&mut source, &mut digest).map_err(|error| error.to_string())?;
@@ -382,6 +382,7 @@ fn hex_encode(bytes: &[u8]) -> String {
 	bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
+#[cfg(test)]
 fn command(parts: &[&str]) -> Vec<String> {
 	parts.iter().map(|part| part.to_string()).collect()
 }

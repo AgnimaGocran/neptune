@@ -7,6 +7,7 @@ fn main() -> std::process::ExitCode {
 			xtask::architecture::run(args.get(1).map(String::as_str) == Some("--self-test"))
 		}
 		Some("release") => xtask::release::cli(&args[1..]),
+		Some("release-notes") => xtask::release_notes::cli(&args[1..]),
 		_ => {
 			eprintln!("usage: cargo run -p xtask -- architecture [--self-test]");
 			eprintln!("       cargo run -p xtask -- release <prepare|validate|manifest|stage> …");
