@@ -79,7 +79,7 @@ jobs:
           cargo run -p xtask --locked -- architecture
           cargo run -p xtask --locked -- architecture --self-test
       - name: Check release primitives and failure behavior without releasing
-        run: python3 -m unittest discover -s scripts -p test_release.py
+        run: cargo test -p xtask --locked
 
   website:
     name: Website downloads

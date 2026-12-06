@@ -35,7 +35,7 @@ jobs:
         id: version
         env:
           RELEASE_TAG: ${{ github.ref_name }}
-        run: python3 scripts/release.py validate "$RELEASE_TAG" --github-output "$GITHUB_OUTPUT"
+        run: cargo run -p xtask --locked -- release validate "$RELEASE_TAG" --github-output "$GITHUB_OUTPUT"
       - name: Require exact main commit to have passed CI
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -191,8 +191,8 @@ jobs:
           RELEASE_VERSION: ${{ needs.preflight.outputs.version }}
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
         run: |
-          python3 scripts/release.py validate "$RELEASE_TAG" --notes release-notes.md
-          python3 scripts/release.py manifest "$RELEASE_VERSION" dist --commit "$(git rev-parse HEAD)"
+          cargo run -p xtask --locked -- release validate "$RELEASE_TAG" --notes release-notes.md
+          cargo run -p xtask --locked -- release manifest "$RELEASE_VERSION" dist --commit "$(git rev-parse HEAD)"
           cd dist
           sha256sum -c SHA256SUMS
       - name: Attest final installer bytes and signed metadata
@@ -203,4 +203,4 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ github.ref_name }}
-        run: python3 scripts/release.py stage "$RELEASE_TAG" dist
+        run: cargo run -p xtask --locked -- release stage "$RELEASE_TAG" dist
