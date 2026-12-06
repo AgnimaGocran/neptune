@@ -1,0 +1,8 @@
+[tasks.dev]
+run = "cargo run"
+
+[tasks.build]
+run = "cargo build --release"
+
+[tasks.start]
+run = "cargo run --release"
