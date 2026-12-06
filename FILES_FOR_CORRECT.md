@@ -231,6 +231,32 @@
 - Сокращения в именах (п. 32), лишние комментарии (п. 35), дубляжи алгоритмов (п. 36):
   точных повторов 12-строчными блоками между файлами не найдено (1 совпадение).
 
+## Порядок конвертации скриптов (фаза 1, продолжение)
+
+1. `release.py` + `test_release.py` → `xtask release {prepare,validate,manifest,stage}`.
+   Тесты подменяют `gh`/`subprocess` моками — в Rust нужен trait-раннер команд (`CommandRunner`)
+   с фейковой реализацией в тестах. Тесты переносятся 1:1: `test_semver_classification_and_names`,
+   `test_prepare_validate_and_single_notes_source`, `test_incomplete_release_cannot_generate_manifest`,
+   `test_signed_manifest_and_checksums_match_exact_final_bytes` (openssl ED25519 в тесте),
+   `test_published_release_rerun_never_mutates_public_assets`, `test_release_lookup_errors_fail_closed`,
+   `test_upload_failure_remains_a_private_draft`, `test_completed_draft_gets_changelog_notes_only_after_all_uploads`,
+   `test_draft_lookup_paginates_and_rejects_ambiguous_tags`, `test_existing_private_draft_replaces_stale_assets_without_publishing`.
+   Тесты про `correct_release_notes` и `package-linux` переносятся вместе с их модулями.
+   JSON-манифест: ключи по алфавиту (serde_json Map = BTreeMap), компактные разделители,
+   `\n` в конце; подпись и DER-заголовок `302a300506032b6570032100` через `openssl` subprocess,
+   как в питоне. Дата секции changelog — проверять валидность ISO-даты (учитывать февраль/високосные).
+2. После зелёных тестов — переключить `release.yml` (5 вызовов) и
+   `python3 -m unittest discover -s scripts -p test_release.py` → `cargo test -p xtask`.
+3. `correct_release_notes.py` (258) → `xtask release-notes …`, портируются его тесты из того же файла.
+4. `package-linux.py` (CI) → `xtask package-linux`; удалить `.sh`-двойники
+   (`package-common.sh`, `package-linux.sh`, `package-macos.sh`, `sign-macos.sh`).
+5. `native-harness.py` (CI xvfb) → `xtask native-harness`.
+6. Харнессы агентов: `verify-project` (870), `native-workspace-windows` (797),
+   `verify-agent-activity` (516), `verify-agent-delegation` (478), `native-smoke` (432),
+   `inspect-regression` (377), `verify-agent-attachments` (332), `ui-regression` (272),
+   `measure-*`, остальные `verify-agent-*`, `verify-pull-request-status`.
+7. Обновить `scripts/AGENTS.md` и `docs/releases.md` на новые вызовы после каждого шага.
+
 ## Происхождение
 
 Оригинал — `zevem/neptune`, `main` = `a5c753a`. Там те же файлы: `src/app/projects.rs`
